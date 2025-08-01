@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Realistic Bike Game</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    canvas {
+      background: linear-gradient(#111, #000);
+      border: 2px solid #0ff;
+      margin-top: 10px;
+    }
+    .controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 20px;
+    }
+    .btn {
+      background: cyan;
+      border: none;
+      padding: 15px;
+      font-size: 18px;
+      border-radius: 10px;
+    }
+    .score {
+      color: #0ff;
+      font-size: 24px;
+      font-family: Arial, sans-serif;
+      margin-top: 10px;
+    }
+    #gameOverScreen {
+      display: none;
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(0, 0, 0, 0.85);
+      padding: 40px;
+      border-radius: 10px;
+      color: white;
+      text-align: center;
+    }
+    #restartBtn {
+      margin-top: 20px;
+      padding: 10px 20px;
+      font-size: 18px;
+      background-color: cyan;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="score">Score: <span id="score">0</span></div>
+  <canvas id="gameCanvas" width="400" height="600"></canvas>
+  <div class="controls">
+    <button class="btn" onclick="moveLeft()">⬅️</button>
+    <button class="btn" onclick="moveRight()">➡️</button>
+  </div>
+
+  <div id="gameOverScreen">
+    <h1>💥 Game Over!</h1>
+    <p>Final Score: <span id="finalScore"></span></p>
+    <button id="restartBtn" onclick="restartGame()">Restart Game</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreDisplay = document.getElementById("score");
+    const finalScoreDisplay = document.getElementById("finalScore");
+    const gameOverScreen = document.getElementById("gameOverScreen");
+
+    const roadWidth = 240;
+    const roadX = (canvas.width - roadWidth) / 2;
+    const sideColor = "#4a90e2";
+    const roadColor = "#2c2c2c";
+    const lineColor = "#aaa";
+
+    const bikeImg = new Image();
+    bikeImg.src = "https://cdn-icons-png.flaticon.com/512/706/706830.png"; // cartoon human character riding
+
+    const treeImg = new Image();
+    treeImg.src = "https://cdn-icons-png.flaticon.com/512/616/616408.png";
+
+    const smokeTrail = [];
+
+    let bike = {
+      x: canvas.width / 2 - 20,
+      y: canvas.height - 80,
+      width: 40,
+      height: 60
+    };
+
+    let obstacles = [];
+    let frame = 0;
+    let score = 0;
+    let gameSpeed = 2;
+    let gameInterval = setInterval(updateGame, 20);
+    let gameRunning = true;
+
+    function drawScene() {
+      ctx.fillStyle = sideColor;
+      ctx.fillRect(0, 0, roadX, canvas.height);
+      ctx.fillRect(roadX + roadWidth, 0, roadX, canvas.height);
+
+      ctx.fillStyle = roadColor;
+      ctx.fillRect(roadX, 0, roadWidth, canvas.height);
+      ctx.strokeStyle = lineColor;
+      ctx.lineWidth = 2;
+      for (let y = 0; y < canvas.height; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(canvas.width / 2, y);
+        ctx.lineTo(canvas.width / 2, y + 15);
+        ctx.stroke();
+      }
+    }
+
+    function drawBike() {
+      ctx.drawImage(bikeImg, bike.x, bike.y, bike.width, bike.height);
+    }
+
+    function drawObstacles() {
+      obstacles.forEach((obs) => {
+        ctx.drawImage(treeImg, obs.x, obs.y, obs.width, obs.height);
+      });
+    }
+
+    function drawSmoke() {
+      smokeTrail.forEach((puff, i) => {
+        ctx.fillStyle = `rgba(200,200,200,${puff.alpha})`;
+        ctx.beginPath();
+        ctx.arc(puff.x, puff.y, puff.radius, 0, Math.PI * 2);
+        ctx.fill();
+        puff.y += 1;
+        puff.alpha -= 0.02;
+        if (puff.alpha <= 0) smokeTrail.splice(i, 1);
+      });
+    }
+
+    function moveLeft() {
+      if (!gameRunning) return;
+      if (bike.x > roadX) bike.x -= 30;
+    }
+
+    function moveRight() {
+      if (!gameRunning) return;
+      if (bike.x + bike.width < roadX + roadWidth) bike.x += 30;
+    }
+
+    function updateGame() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawScene();
+      drawSmoke();
+      drawBike();
+      drawObstacles();
+
+      smokeTrail.push({
+        x: bike.x + bike.width / 2,
+        y: bike.y + bike.height,
+        radius: 4 + Math.random() * 2,
+        alpha: 0.4 + Math.random() * 0.2
+      });
+
+      frame++;
+      if (frame % 60 === 0) {
+        const x = Math.floor(Math.random() * (roadWidth - 40)) + roadX;
+        const size = 40 + Math.floor(Math.random() * 20);
+        obstacles.push({ x: x, y: -size, width: size, height: size });
+      }
+
+      if (frame % 300 === 0) {
+        gameSpeed += 0.7;
+      }
+
+      obstacles.forEach((obs, i) => {
+        obs.y += gameSpeed;
+
+        if (
+          bike.x < obs.x + obs.width &&
+          bike.x + bike.width > obs.x &&
+          bike.y < obs.y + obs.height &&
+          bike.y + bike.height > obs.y
+        ) {
+          clearInterval(gameInterval);
+          gameRunning = false;
+          finalScoreDisplay.textContent = score;
+          gameOverScreen.style.display = 'block';
+        }
+
+        if (obs.y > canvas.height) {
+          obstacles.splice(i, 1);
+          score++;
+          scoreDisplay.textContent = score;
+        }
+      });
+    }
+
+    function restartGame() {
+      bike.x = canvas.width / 2 - 20;
+      bike.y = canvas.height - 80;
+      obstacles = [];
+      smokeTrail.length = 0;
+      frame = 0;
+      score = 0;
+      gameSpeed = 2;
+      gameRunning = true;
+      scoreDisplay.textContent = score;
+      gameOverScreen.style.display = 'none';
+      gameInterval = setInterval(updateGame, 20);
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") moveLeft();
+      if (e.key === "ArrowRight") moveRight();
+    });
+  </script>
+</body>
+</html>
